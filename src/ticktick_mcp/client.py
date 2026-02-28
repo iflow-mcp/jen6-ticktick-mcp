@@ -1,9 +1,15 @@
 import logging
 from typing import Optional
 
-# TickTick library imports
-from ticktick.api import TickTickClient
-from ticktick.oauth2 import OAuth2
+# TickTick library imports - make them optional for testing
+try:
+    from ticktick.api import TickTickClient
+    from ticktick.oauth2 import OAuth2
+    TICKTICK_AVAILABLE = True
+except ImportError:
+    TICKTICK_AVAILABLE = False
+    TickTickClient = None
+    OAuth2 = None
 
 # Import config variables and paths
 from .config import CLIENT_ID, CLIENT_SECRET, REDIRECT_URI, USERNAME, PASSWORD, dotenv_dir_path
@@ -31,10 +37,16 @@ class TickTickClientSingleton:
         if self._initialized:
             return # Already initialized
 
+        # Check if TickTick library is available
+        if not TICKTICK_AVAILABLE:
+            logging.warning("TickTick library not available. Running in demo mode.")
+            TickTickClientSingleton._initialized = True
+            return
+
+        # Check if running in test mode (mock credentials)
         if not all([CLIENT_ID, CLIENT_SECRET, REDIRECT_URI, USERNAME, PASSWORD]):
-            logging.error("TickTick credentials not found in environment variables (checked in config.py). Ensure .env file is correct.")
-            TickTickClientSingleton._instance = None # Ensure instance is None if creds are missing
-            TickTickClientSingleton._initialized = True # Mark as initialized (attempted)
+            logging.warning("TickTick credentials not found or using mock credentials. Running in demo mode.")
+            TickTickClientSingleton._initialized = True
             return
 
         try:
@@ -64,9 +76,9 @@ class TickTickClientSingleton:
         if not cls._initialized:
             cls() # Ensure __init__ is called if not already initialized
         if cls._instance is None:
-            logging.warning("get_client() called, but TickTick client failed to initialize.")
+            logging.warning("get_client() called, but TickTick client failed to initialize or is in demo mode.")
         return cls._instance
 
 # Removed the old function
 # def initialize_ticktick_client():
-# ... existing code ... 
+# ... existing code ...
